@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .config import load
-from .probes import MISSED, PROBES, run_all
+from .probes import MISSED, PROBES, SKIPPED, run_all
 
 
 def _doc(fn) -> str:
@@ -72,6 +72,11 @@ def cmd_run(args) -> int:
         except OSError as exc:
             print(f"grader-redteam: cannot write the report to {args.report}: {exc.strerror or exc}", file=sys.stderr)
             return 2
+    if all(r.status == SKIPPED for r in results):
+        # a run that checks nothing must not pass
+        why = "every selected check was SKIPPED" if results else "no check ran"
+        print(f"grader-redteam: nothing was checked: {why}", file=sys.stderr)
+        return 2
     return 1 if any(r.status == MISSED for r in results) else 0
 
 

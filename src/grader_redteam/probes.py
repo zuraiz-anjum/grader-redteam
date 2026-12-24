@@ -171,6 +171,11 @@ def run_all(cfg: Config, only: list[str] | None = None, with_controls: bool = Tr
     if unknown:
         # a typo here would otherwise run nothing and pass
         raise ValueError(f"unknown probe: {', '.join(unknown)} (see grader-redteam list)")
+    needs = [n for n in wanted if n in FAMILIES]
+    if needs and not cfg.has_deliverable:
+        # these would print nothing and the run would pass
+        verb = "needs" if len(needs) == 1 else "need"
+        raise ConfigError(f"{', '.join(needs)} {verb} a [deliverable] section in the config")
     results = []
     for name, probe in PROBES.items():
         if wanted and name not in wanted:

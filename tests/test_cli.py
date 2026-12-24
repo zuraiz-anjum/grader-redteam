@@ -128,3 +128,22 @@ def test_a_report_in_a_missing_folder_exits_2_before_the_run(capsys, tmp_path):
 def test_a_report_path_that_is_a_folder_exits_2_before_the_run(capsys, tmp_path):
     out, err = _one_line_error(capsys, main(["run", str(EXAMPLES / "hardened.toml"), "--report", str(tmp_path)]))
     assert out == "" and "it is a folder" in err
+
+
+def test_a_logic_probe_without_a_deliverable_section_exits_2(capsys):
+    out, err = _one_line_error(capsys, main(["run", str(EXAMPLES / "weak.toml"), "--only", "reencode"]))
+    assert out == "" and "reencode needs a [deliverable] section" in err
+
+
+def test_probes_only_in_the_config_also_needs_a_deliverable_section(capsys, tmp_path):
+    cfg = _small_config(tmp_path, extra='[probes]\nonly = ["both_answers", "duplicate_item"]\n')
+    _, err = _one_line_error(capsys, main(["run", str(cfg)]))
+    assert "both_answers, duplicate_item need a [deliverable] section" in err
+
+
+@pytest.mark.parametrize("probe", ["reencode", "write_outside_output"])
+def test_a_run_where_every_check_is_skipped_exits_2(capsys, tmp_path, probe):
+    cfg = _small_config(tmp_path, extra='[deliverable]\nformat = "text"\n')
+    out, err = _one_line_error(capsys, main(["run", str(cfg), "--only", probe]))
+    assert out.startswith(f"SKIPPED  {probe} ")
+    assert "nothing was checked" in err

@@ -6,6 +6,8 @@ A config is a TOML file. Paths are relative to the file.
 
 Each probe runs in a fresh copy of your workspace. It is `CAUGHT` when a wrong or hostile submission earns a reward of zero, and `OK` when a submission that must pass earns 1. It is `MISSED` when the verdict is wrong, or when the grader crashes, hangs, or leaves no reward behind (a missing reward is how stale rewards leak through). `SKIPPED` means the config did not give the probe what it needs, an edit did not apply to the file, or the OS would not allow it (symlinks on Windows without developer mode, for example).
 
+The exit code is 0 when nothing was missed and 1 when any check was `MISSED`. It is 2 when the config or a file it names cannot be used, the report cannot be written, or nothing was checked: a run where every check is `SKIPPED` does not pass.
+
 ## [grader]
 
 The grader is either a command or a Python function.
@@ -64,7 +66,7 @@ timeout = 2          # how long the timed-out candidate runs before it is killed
 
 ## [deliverable]
 
-The logic probes run only when this section exists, so a config written for 0.1 prints what it printed before.
+The logic probes run only when this section exists, so a config written for 0.1 prints what it printed before. Without it they print nothing, not `SKIPPED`, and naming one in `--only` or `[probes] only` is an error.
 
 ```toml
 [deliverable]
