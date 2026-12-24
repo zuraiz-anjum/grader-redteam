@@ -34,6 +34,7 @@ MODULES = [
     "osworld_calc_cf",
     "rhesis_judge_align",
     "openenv_tbench2_reward",
+    "openenv_finqa",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"

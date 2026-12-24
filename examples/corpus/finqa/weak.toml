@@ -1,0 +1,28 @@
+# A model of the check fixed in https://github.com/openenv/OpenEnv/pull/1569
+# (src/grader_redteam/corpus/openenv_finqa.py). fixed.toml is the same
+# task with the fixed check.
+
+[grader]
+metric = "grader_redteam.corpus.openenv_finqa:weak"
+input = "text"
+expected = '\boxed{4.5} \boxed{6.0}'
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "answer.txt"
+
+[deliverable]
+format = "text"
+
+# the same two values, each with its year in front
+[[equivalent]]
+name = "year_labels"
+ops = [{ replace = "4.5%", with = "2023: 4.5%" }, { replace = "6.0%", with = "2024: 6.0%" }]
+
+[probes]
+only = ["equivalents"]
+
+[controls]
+reference = "task/reference.txt"
+negatives = ["task/second_wrong.txt"]
