@@ -1,0 +1,34 @@
+# A model of the check fixed in https://github.com/xlang-ai/OSWorld/pull/877
+# (src/grader_redteam/corpus/osworld_impress_indent.py). weak.toml is the same
+# task with the weak check.
+
+[grader]
+metric = "grader_redteam.corpus.osworld_impress_indent:fixed"
+input = "text"
+options = { target_text = "continuation of the sub topics", reference_texts = ["Main idea", "Sub topics"], left_tolerance_emu = 60000 }
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "slide.json"
+
+[deliverable]
+format = "json"
+start = "task/start.json"
+
+# the text still starts at 457200, like the other two lines
+[[equivalent]]
+name = "hanging_indent_wider_margin"
+ops = [{ set = "paragraphs.2.marL", value = 888840 }, { set = "paragraphs.2.indent", value = -431640 }]
+
+# the text now starts at 25560, 34 pt left of the other lines
+[[mutation]]
+name = "only_the_bullet_removed"
+from = "start"
+ops = [{ set = "paragraphs.2.bullet", value = false }]
+
+[probes]
+only = ["untouched_input", "equivalents", "mutations"]
+
+[controls]
+reference = "task/reference.json"

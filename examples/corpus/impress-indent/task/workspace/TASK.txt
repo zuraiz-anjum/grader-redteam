@@ -1,0 +1,1 @@
+Make the continuation of the sub topics line indented the same as Main idea and Sub topics, without a bullet. Save the slide as slide.json.

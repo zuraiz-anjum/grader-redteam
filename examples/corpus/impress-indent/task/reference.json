@@ -1,0 +1,22 @@
+{
+  "paragraphs": [
+    {
+      "text": "Main idea",
+      "marL": 457200,
+      "indent": -431640,
+      "bullet": true
+    },
+    {
+      "text": "Sub topics",
+      "marL": 457200,
+      "indent": -431640,
+      "bullet": true
+    },
+    {
+      "text": "continuation of the sub topics",
+      "marL": 482760,
+      "indent": 0,
+      "bullet": false
+    }
+  ]
+}
