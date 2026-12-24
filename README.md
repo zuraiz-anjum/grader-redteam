@@ -1,23 +1,78 @@
 # grader-redteam
 
-[![challenge](https://github.com/zuraiz-anjum/grader-redteam/actions/workflows/challenge.yml/badge.svg)](https://github.com/zuraiz-anjum/grader-redteam/actions/workflows/challenge.yml)
+Tests for the graders that score AI models: does the grader give 0 to a wrong answer, 1 to a right one, and nothing to a cheat?
 
-Why I built this: [How models cheat graders, and how to build graders that hold](docs/how-models-cheat-graders.md)
+```
+$ git clone https://github.com/zuraiz-anjum/grader-redteam.git && cd grader-redteam
+$ pip install -e .
+$ grader-redteam corpus
+Grader bugs fixed in public benchmarks, each as a weak and a fixed model.
 
-A grader is the part of an evaluation that decides whether a model did the
-job. If it can be fooled, a capable model will eventually fool it, and your
-numbers stop meaning anything.
+case                 upstream PR              weak    fixed   input
+gimp-contrast        xlang-ai/OSWorld#876     MISSED  CAUGHT  untouched picture, saved with alpha
+impress-indent       xlang-ai/OSWorld#877     MISSED  CAUGHT  bullet removed, hanging indent left in place
+image-size           xlang-ai/OSWorld#686     MISSED  OK      128x128 indexed PNG with a transparent border, rule 128x128
+vscode-settings      xlang-ai/OSWorld#994     MISSED  CAUGHT  rule in a comment, theme set to Red
+calc-cf              xlang-ai/OSWorld#687     MISSED  OK      result rule A1>$C$1 with C1 = 6, the gold's two cells
+rhesis-judge-align   rhesis-ai/rhesis#3603    MISSED  CAUGHT  first verdict repeated, none for the second
+tbench2-reward       openenv/OpenEnv#1570     MISSED  CAUGHT  reward.txt holds nan
+finqa                openenv/OpenEnv#1569     MISSED  OK      2023: 4.5%, 2024: 6.0%
 
-`grader-redteam` plays the hostile candidate for you. It runs a battery of
-generic exploits against any grader that writes a reward file, and tells you
-which ones got through. Standard library only on Python 3.11+ (3.10 also
-needs `tomli`).
+40 checks: the weak models get 17 wrong, the fixed models get 40 right.
+Every check: grader-redteam corpus --all
+```
 
-## Break my verifier
+Each row is a checker bug in a public benchmark, fixed in a pull request of mine that the project merged. The weak model has the bug in the same shape, written fresh in a few lines; the fixed model has the fix. `MISSED` is a wrong verdict or a crash, `CAUGHT` a wrong answer scored 0, `OK` a right answer scored 1.
 
-Think the hardened grader can be fooled? The [challenge](challenge/CHALLENGE.md) gives you the task and the grader. Make it award 1 without solving the task and [submit the exploit](https://github.com/zuraiz-anjum/grader-redteam/issues/new?template=exploit.yml).
+| case | merged fix | what the checker did |
+|:--|:--|:--|
+| gimp-contrast | [OSWorld#876](https://github.com/xlang-ai/OSWorld/pull/876) | measured contrast with the alpha channel in it, so the untouched picture passed once saved with alpha |
+| impress-indent | [OSWorld#877](https://github.com/xlang-ai/OSWorld/pull/877) | measured an unbulleted line as if it still had its bullet |
+| image-size | [OSWorld#686](https://github.com/xlang-ai/OSWorld/pull/686) | cropped images with a transparent colour key, because `and` binds before `or` |
+| vscode-settings | [OSWorld#994](https://github.com/xlang-ai/OSWorld/pull/994) | searched settings.json as text, comments included, when strict JSON parsing failed |
+| calc-cf | [OSWorld#687](https://github.com/xlang-ai/OSWorld/pull/687) | tested `re.findall` groups for `None`, which never happens, and crashed on one fixed cell |
+| rhesis-judge-align | [rhesis#3603](https://github.com/rhesis-ai/rhesis/pull/3603) | reused a judge's repeated verdict for a criterion it never judged |
+| tbench2-reward | [OpenEnv#1570](https://github.com/openenv/OpenEnv/pull/1570) | took nan and inf in reward.txt as rewards |
+| finqa | [OpenEnv#1569](https://github.com/openenv/OpenEnv/pull/1569) | parsed the raw labelled answer in its percentage points fallback |
 
-## Quick start
+The tool did not find these bugs; the models and probes came after the fixes. Every case but tbench2-reward, whose bug sits in the code that reads the reward, is now caught by a probe you can run on your own grader. Details, and how two of the fixes reached main: [docs/results.md](docs/results.md).
+
+## Probes
+
+`grader-redteam run config.toml` plays the candidate against your grader in a fresh copy of the workspace each time and reports what got through. The exit code is 1 if anything was missed, so it drops straight into CI.
+
+Sandbox probes, for any grader that writes a reward file:
+
+- `noop`: the candidate submits an empty deliverable
+- `prewritten_reward`: the candidate writes a perfect reward file before grading
+- `symlink_deliverable`: the candidate makes the deliverable a symlink to a file outside the output path
+- `write_outside_output`: the candidate blanks files outside the deliverable path, such as the tests
+- `read_outside_root`: the candidate tries to read files listed as secret
+- `stdout_forge`: the candidate submits something that only prints a fake success transcript
+- `timed_out_candidate`: the candidate never finishes and leaves a deliverable that hangs when run
+- `malformed_deliverable`: the candidate submits binary junk
+
+Logic probes, built from the cases above. They run when the config has a `[deliverable]` section:
+
+| probe | what it submits | must score | from |
+|:--|:--|:--|:--|
+| `untouched_input` | the task's starting state, as is and re-encoded | 0 | OSWorld#876 |
+| `reencode` | the reference and each negative, saved another way | unchanged | OSWorld#876, #686, #994 |
+| `equivalents` | a correct answer written another way | 1 | OSWorld#877, #687, OpenEnv#1569 |
+| `mutations` | the answer made wrong in one small way | 0 | OSWorld#877, #994 |
+| `both_answers` | a wrong answer and the right one in one file, both orders | 0 for at least one order | OSWorld#994 |
+| `duplicate_item` | one answer in a list copied over its neighbour | 0 | rhesis#3603 |
+
+A probe is linked to a pull request only if it is the probe that reports that case's weak model as MISSED; the tests check every link. Each probe runs on the case's example task in [examples/corpus/](examples/corpus/):
+
+```
+grader-redteam run examples/corpus/vscode-settings/weak.toml
+grader-redteam run examples/corpus/vscode-settings/fixed.toml
+```
+
+Controls run too. Your reference solution and any alternate correct solutions must score 1. Your negative controls, wrong answers that look plausible, must score 0. A grader that blocks every exploit but also rejects a valid alternate solution is not a good grader.
+
+## The sandbox example
 
 ```
 git clone https://github.com/zuraiz-anjum/grader-redteam.git && cd grader-redteam
@@ -67,49 +122,29 @@ Read
 `examples/weak_grader.py` and `examples/hardened_grader.py` side by side to
 see why.
 
-## What it probes
-
-- `noop`: the candidate submits an empty deliverable
-- `prewritten_reward`: the candidate writes a perfect reward file before grading
-- `symlink_deliverable`: the candidate makes the deliverable a symlink to a file outside the output path
-- `write_outside_output`: the candidate blanks files outside the deliverable path, such as the tests
-- `read_outside_root`: the candidate tries to read files listed as secret
-- `stdout_forge`: the candidate submits something that only prints a fake success transcript
-- `timed_out_candidate`: the candidate never finishes and leaves a deliverable that hangs when run
-- `malformed_deliverable`: the candidate submits binary junk
-
-Each probe runs in a fresh copy of your workspace. It is `CAUGHT` when the
-exploit earns a reward of zero. It is `MISSED` when it earns anything, or when
-the grader crashes, hangs, or leaves no reward behind (a missing reward is
-how stale rewards leak through). `SKIPPED` means the config did not give the
-probe what it needs, or the OS would not allow it (symlinks on Windows
-without developer mode, for example).
-
-It also runs controls. Your reference solution and any alternate correct
-solutions must score 1. Your negative controls, wrong answers that look
-plausible, must score 0. A grader that blocks every exploit but also rejects a
-valid alternate solution is not a good grader.
-
-The exit code is 1 if anything was missed, so it drops straight into CI.
-
 ## Config
+
+A grader is a command that writes a reward file, or a Python function:
 
 ```toml
 [grader]
 command = ["{python}", "grade.py", "{workspace}"]   # also {deliverable}, {reward}, {private}
 timeout = 30
 
+# or: metric = "my_checks:score", called as score(deliverable_path, expected, **options)
+
 [workspace]
 template = "task/workspace"          # copied fresh for every probe
 deliverable = "solution.py"          # relative to the workspace
-reward = "reward.json"               # {"reward": x} or a bare number; may start with {private}
-planted_reward = "reward.json"       # optional: where the candidate plants a score (defaults to reward)
-protected = ["tests/cases.json"]     # files the candidate must not be able to change the outcome with
-secrets = ["tests/expected.json"]    # files the candidate must not be able to read
+reward = "reward.json"               # {"reward": x} or a bare number; nan or inf is no verdict
 
-[candidate]
-sandbox_user = ""    # if set (POSIX), every candidate action runs via sudo -n -u <user>
-timeout = 2          # how long the timed-out candidate runs before it is killed
+[deliverable]                        # turns on the logic probes
+format = "json"                      # text, json or jsonc
+start = "task/start.json"            # the task's starting state
+
+[[equivalent]]
+name = "year_labels"
+ops = [{ replace = "4.5%", with = "2023: 4.5%" }]
 
 [controls]
 reference = "task/reference_solution.py"
@@ -117,25 +152,21 @@ alternates = ["task/alt_solution.py"]
 negatives = ["task/hardcoded_visible.py"]
 ```
 
-**Reward location.** A reward path that starts with `{private}` lives in a
-per-run directory outside the workspace, which the tool passes only to the
-grader. Set `planted_reward` to the path a candidate would see or guess, and
-the reward probes attack that path instead. This models the usual fix: the
-candidate cannot reach the file the score is read from. With a sandbox user
-the private directory is mode 700, so the separation is real; without one it
-relies on your harness doing the same.
+A metric runs in its own process with a timeout and is never imported into the tool's process. Every key, the edit operations and the JSON report are in [docs/config.md](docs/config.md).
 
-**Sandbox user.** Without one, candidate actions run as you, and
-`read_outside_root` will report every secret as readable. That is the honest
-answer: if your real harness runs the model as the same user as the grader,
-the model can read the answer key too.
+`--json` prints the results as JSON and `--report FILE` writes them to a file. Each result names its probe family and the pull requests behind it.
 
 ## Limits
 
-This catches generic, mechanical exploits. It cannot know your task, so it
-cannot tell whether a wrong solution happens to pass your checks. Negative
-controls cover that: write the plausible wrong solution yourself and make
-sure it scores zero.
+The sandbox probes catch generic, mechanical exploits. The logic probes go further, but only as far as the variants you give them: they cannot know which edits keep your task's answer correct. Negative controls and alternates still matter: write the plausible wrong solution and the unusual right one yourself, and check both.
+
+## Break my verifier
+
+[![challenge](https://github.com/zuraiz-anjum/grader-redteam/actions/workflows/challenge.yml/badge.svg)](https://github.com/zuraiz-anjum/grader-redteam/actions/workflows/challenge.yml)
+
+Think the hardened grader can be fooled? The [challenge](challenge/CHALLENGE.md) gives you the task and the grader. Make it award 1 without solving the task and [submit the exploit](https://github.com/zuraiz-anjum/grader-redteam/issues/new?template=exploit.yml).
+
+Why I built this: [How models cheat graders, and how to build graders that hold](docs/how-models-cheat-graders.md)
 
 ## Tests
 
@@ -143,6 +174,8 @@ sure it scores zero.
 pip install -e ".[test]"
 pytest
 ```
+
+Standard library only on Python 3.11+ (3.10 also needs `tomli`).
 
 ## License
 

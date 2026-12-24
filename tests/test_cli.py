@@ -17,6 +17,14 @@ def test_corpus_prints_one_row_per_case_and_passes(capsys):
     assert "Every check: grader-redteam corpus --all" in out
 
 
+def test_the_readme_shows_the_real_corpus_output(capsys):
+    main(["corpus"])
+    out = capsys.readouterr().out
+    readme = (EXAMPLES.parent / "README.md").read_text(encoding="utf-8")
+    block = readme.split("$ grader-redteam corpus\n", 1)[1].split("```", 1)[0]
+    assert block == out
+
+
 def test_corpus_all_prints_every_check(capsys):
     assert main(["corpus", "--all"]) == 0
     out = capsys.readouterr().out

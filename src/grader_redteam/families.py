@@ -171,7 +171,7 @@ def _get(doc: Any, path: str) -> Any:
 
 
 def duplicate_item(cfg: Config) -> list[Result]:
-    """In a list where each item answers a different question, copy one item over its neighbour. Must score 0."""
+    """Copy one answer in a list over its neighbour. Must score 0."""
     if not cfg.answer_lists:
         return [Result("duplicate_item", SKIPPED, "no [deliverable] answer_lists")]
     if not cfg.reference:
