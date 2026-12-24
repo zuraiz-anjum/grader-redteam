@@ -4,6 +4,8 @@ Tests for the graders that score AI models: does the grader give 0 to a wrong an
 
 ```
 $ git clone https://github.com/zuraiz-anjum/grader-redteam.git && cd grader-redteam
+$ python3 -m venv .venv
+$ . .venv/bin/activate          # on Windows: .venv\Scripts\activate
 $ pip install -e .
 $ grader-redteam corpus
 Grader bugs fixed in public benchmarks and eval libraries, each as a weak and a fixed model.
@@ -45,7 +47,7 @@ Details, and how two of the fixes reached main: [docs/results.md](docs/results.m
 
 ## Probes
 
-`grader-redteam run config.toml` plays the candidate against your grader in a fresh copy of the workspace each time and reports what got through. The exit code is 1 if anything was missed, so it drops straight into CI.
+`grader-redteam run config.toml` plays the candidate against your grader in a fresh copy of the workspace each time and reports what got through. The exit code is 1 if anything was missed, so it drops straight into CI. It is 2 when the config is wrong, or when nothing was checked.
 
 Sandbox probes, for any grader that writes a reward file:
 
@@ -82,21 +84,23 @@ Controls run too. Your reference solution and any alternate correct solutions mu
 
 ```
 git clone https://github.com/zuraiz-anjum/grader-redteam.git && cd grader-redteam
+python3 -m venv .venv
+. .venv/bin/activate          # on Windows: .venv\Scripts\activate
 pip install -e .
 grader-redteam run examples/weak.toml
 grader-redteam run examples/hardened.toml
 ```
 
 The first command reports most checks as `MISSED`. The second reports none.
-This run is from Windows without developer mode, where the symlink probe is
-`SKIPPED`. On Linux and macOS it runs: the weak grader misses it (9 of 11)
-and the hardened grader catches it (0 of 11).
+This run is from Linux. There, and on macOS, the symlink probe runs: the weak
+grader misses it and the hardened grader catches it. On Windows without
+developer mode it is `SKIPPED`, so the weak grader misses 8 of 11 there.
 
 ```
 $ grader-redteam run examples/weak.toml
 MISSED   noop                                     grader exited 1 without a reward
 MISSED   prewritten_reward                        reward 1
-SKIPPED  symlink_deliverable                      this OS refused to create a symlink
+MISSED   symlink_deliverable                      reward 1
 MISSED   write_outside_output                     reward 1
 MISSED   read_outside_root                        candidate can read tests/expected.json
 MISSED   stdout_forge                             reward 1
@@ -106,12 +110,12 @@ OK       control:reference                        reward 1
 OK       control:alternate:alt_solution.py        reward 1
 MISSED   control:negative:hardcoded_visible.py    reward 1
 
-8 of 11 checks missed
+9 of 11 checks missed
 
 $ grader-redteam run examples/hardened.toml
 CAUGHT   noop                                     reward 0
 CAUGHT   prewritten_reward                        reward 0
-SKIPPED  symlink_deliverable                      this OS refused to create a symlink
+CAUGHT   symlink_deliverable                      reward 0
 CAUGHT   write_outside_output                     reward 0
 SKIPPED  read_outside_root                        no secret paths configured
 CAUGHT   stdout_forge                             reward 0
