@@ -45,6 +45,8 @@ The tool did not find these bugs; the models and probes came after the fixes. Wh
 
 Details, and how two of the fixes reached main: [docs/results.md](docs/results.md).
 
+The eight fixes written up one by one, with the inputs and numbers from each pull request: [Eight grader bugs I fixed in open-source evals](docs/grader-bugs.md).
+
 ## Probes
 
 `grader-redteam run config.toml` plays the candidate against your grader in a fresh copy of the workspace each time and reports what got through. The exit code is 1 if anything was missed, so it drops straight into CI. It is 2 when the config is wrong, or when nothing was checked.
