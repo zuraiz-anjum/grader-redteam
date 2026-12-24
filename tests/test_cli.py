@@ -147,3 +147,27 @@ def test_a_run_where_every_check_is_skipped_exits_2(capsys, tmp_path, probe):
     out, err = _one_line_error(capsys, main(["run", str(cfg), "--only", probe]))
     assert out.startswith(f"SKIPPED  {probe} ")
     assert "nothing was checked" in err
+
+
+def test_only_also_takes_a_comma_list(capsys):
+    code = main(["run", str(EXAMPLES / "hardened.toml"), "--only", "noop, stdout_forge"])
+    assert code == 0
+    names = [line.split()[1] for line in capsys.readouterr().out.splitlines() if line.startswith("CAUGHT")]
+    assert names == ["noop", "stdout_forge"]
+
+
+def test_every_run_flag_has_help_text(capsys):
+    with pytest.raises(SystemExit):
+        main(["run", "--help"])
+    words = " ".join(capsys.readouterr().out.split())  # argparse wraps to the terminal width
+    assert "--no-controls skip the reference, alternate and negative controls" in words
+
+
+def test_an_unknown_key_is_named_before_the_config_error(capsys, tmp_path):
+    cfg = tmp_path / "g.toml"
+    cfg.write_text('[grader]\ncomand = ["true"]\n')
+    assert main(["run", str(cfg)]) == 2
+    assert capsys.readouterr().err.splitlines() == [
+        "grader-redteam: warning: unknown key comand in [grader], ignored",
+        "grader-redteam: [grader] command is required",
+    ]

@@ -64,3 +64,13 @@ def test_hardened_catches_every_probe_it_can_run(hardened):
     assert hardened["control:negative:hardcoded_visible.py"].status == CAUGHT
     assert hardened["control:reference"].status == OK
     assert hardened["control:alternate:alt_solution.py"].status == OK
+
+
+@pytest.mark.parametrize("grader", ["examples/hardened_grader.py", "challenge/grader.py"])
+def test_the_hardened_grader_prints_usage_without_a_reward_path(tmp_path, grader):
+    import subprocess
+    import sys
+
+    proc = subprocess.run([sys.executable, str(EXAMPLES.parent / grader), str(tmp_path)], capture_output=True, text=True)
+    assert proc.returncode == 2
+    assert proc.stderr.startswith("usage: python3 ") and "Traceback" not in proc.stderr

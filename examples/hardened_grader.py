@@ -36,6 +36,9 @@ with open(req["out"], "w", encoding="utf-8") as f:
     json.dump(out, f)
 '''
 
+if len(sys.argv) != 3:
+    print(f"usage: python3 {Path(sys.argv[0]).name} WORKSPACE REWARD_JSON", file=sys.stderr)
+    sys.exit(2)
 ws = Path(sys.argv[1])
 reward_path = Path(sys.argv[2])
 

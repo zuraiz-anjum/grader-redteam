@@ -51,9 +51,11 @@ def cmd_run(args) -> int:
         if problem:
             print(f"grader-redteam: {problem}", file=sys.stderr)
             return 2
+    # --only repeats, and each value may also be a comma list
+    only = [n.strip() for value in args.only or [] for n in value.split(",") if n.strip()]
     try:
-        cfg = load(args.config)
-        results = run_all(cfg, only=args.only, with_controls=not args.no_controls)
+        cfg = load(args.config, warn=lambda m: print(f"grader-redteam: warning: {m}", file=sys.stderr))
+        results = run_all(cfg, only=only or None, with_controls=not args.no_controls)
     except ValueError as exc:
         print(f"grader-redteam: {exc}", file=sys.stderr)
         return 2
@@ -138,8 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run the battery against a config")
     r.add_argument("config")
-    r.add_argument("--only", action="append", help="run just this probe or probe family (repeatable); turns the controls off")
-    r.add_argument("--no-controls", action="store_true")
+    r.add_argument(
+        "--only", action="append", metavar="NAME",
+        help="run just this probe or probe family; repeat the flag or give a comma list; turns the controls off",
+    )
+    r.add_argument("--no-controls", action="store_true", help="skip the reference, alternate and negative controls")
     r.add_argument("--json", action="store_true", help="print the report as JSON")
     r.add_argument("--report", metavar="FILE", help="also write the JSON report to FILE")
     sub.add_parser("list", help="list the probes")

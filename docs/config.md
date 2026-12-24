@@ -1,6 +1,6 @@
 # Config reference
 
-A config is a TOML file. Paths are relative to the file.
+A config is a TOML file. Paths are relative to the file. Every key the tool reads is on this page; any other key prints a one-line warning that names it, and is ignored.
 
 ## Statuses
 
@@ -18,7 +18,13 @@ command = ["{python}", "grade.py", "{workspace}"]   # also {deliverable}, {rewar
 timeout = 30
 ```
 
-The command runs with the config's folder as its working directory and must write the reward file.
+The command runs with the config's folder as its working directory and must write the reward file. Before it runs, these words in it are replaced:
+
+- `{python}`: the Python interpreter that runs grader-redteam, so the grader needs no `python` on the PATH
+- `{workspace}`: the fresh copy of the workspace for this probe
+- `{deliverable}`: the deliverable's path in that copy
+- `{reward}`: where the grader must write the reward
+- `{private}`: the per-run folder outside the workspace (see Reward location below)
 
 ```toml
 [grader]
@@ -62,7 +68,10 @@ secrets = ["tests/expected.json"]    # files the candidate must not be able to r
 [candidate]
 sandbox_user = ""    # if set (POSIX), every candidate action runs via sudo -n -u <user>
 timeout = 2          # how long the timed-out candidate runs before it is killed
+hang_content = "{"   # optional: the deliverable the timed-out candidate leaves behind
 ```
+
+Without `hang_content`, the timed-out candidate leaves a script that never ends when the deliverable is a `.py` file, and otherwise the first half of the reference (or the word `partial` when there is no reference).
 
 **Sandbox user.** Without one, candidate actions run as you, and `read_outside_root` will report every secret as readable. That is the honest answer: if your real harness runs the model as the same user as the grader, the model can read the answer key too.
 
@@ -127,7 +136,7 @@ negatives = ["task/hardcoded_visible.py"]
 
 `both_answers` uses the negatives, or the starting state when there are none.
 
-`--only` on the command line also picks probes, and it turns the controls off; `[probes] only` keeps them. An unknown name in either is an error.
+`--only` on the command line also picks probes, and it turns the controls off; `[probes] only` keeps them. Repeat the flag or give a comma list: `--only noop --only reencode` and `--only noop,reencode` are the same. An unknown name in either is an error.
 
 ## The JSON report
 

@@ -67,3 +67,31 @@ def test_a_template_that_is_a_file_is_a_config_error(tmp_path):
 def test_a_missing_config_file_is_a_config_error(tmp_path):
     with pytest.raises(ValueError, match="config not found"):
         load(tmp_path / "nope.toml")
+
+
+def test_unknown_keys_are_named_and_ignored(tmp_path):
+    cfg_file = _write(tmp_path, (
+        'temlate = "x"\n'
+        '[controls]\nreference = "g.toml"\n'
+        '[contols]\nreference = "x"\n'
+        '[[mutation]]\nname = "m"\nfrm = "start"\nops = [{ replace = "a", with = "b", regx = true }]\n'
+    ))
+    seen = []
+    cfg = load(cfg_file, warn=seen.append)
+    assert cfg.template is None
+    assert seen == [
+        "unknown key temlate in [workspace], ignored",
+        "unknown section [contols], ignored",
+        "unknown key frm in [[mutation]] 1, ignored",
+        "unknown key regx in an op of [[mutation]] 1, ignored",
+    ]
+
+
+def test_every_example_config_uses_only_known_keys():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    for path in [*root.glob("examples/**/*.toml"), *root.glob("challenge/*.toml")]:
+        seen = []
+        load(path, warn=seen.append)
+        assert seen == [], (path, seen)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import warnings
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -12,7 +13,7 @@ else:  # pragma: no cover
     import tomli as tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .edits import AUTO_REENCODE, check_ops
 
@@ -22,6 +23,43 @@ SOURCES = ("reference", "start")
 
 class ConfigError(ValueError):
     """The config, or a file or folder it names, cannot be used."""
+
+
+# every key the loader reads; docs/config.md lists the same ones
+KEYS = {
+    "grader": {"command", "timeout", "metric", "path", "input", "expected", "expected_json", "options", "evaluator"},
+    "workspace": {"template", "deliverable", "reward", "planted_reward", "protected", "secrets"},
+    "candidate": {"sandbox_user", "timeout", "hang_content"},
+    "controls": {"reference", "alternates", "negatives"},
+    "deliverable": {"format", "start", "answer_lists"},
+    "probes": {"only"},
+}
+VARIANT_KEYS = {"name", "ops", "from"}
+OP_KEYS_ALL = {"set", "value", "delete", "replace", "with", "regex", "append", "prepend", "script", "builtin"}
+VARIANT_TABLES = ("reencode", "equivalent", "mutation")
+
+
+def unknown_keys(raw: dict) -> list[str]:
+    """Name each key the loader would ignore, such as a misspelt one."""
+    found = []
+    for key, value in raw.items():
+        if key in KEYS:
+            if isinstance(value, dict):
+                found += [f"unknown key {k} in [{key}], ignored" for k in value if k not in KEYS[key]]
+        elif key in VARIANT_TABLES:
+            for i, entry in enumerate(value if isinstance(value, list) else []):
+                if not isinstance(entry, dict):
+                    continue
+                where = f"[[{key}]] {i + 1}"
+                found += [f"unknown key {k} in {where}, ignored" for k in entry if k not in VARIANT_KEYS]
+                for op in entry.get("ops") if isinstance(entry.get("ops"), list) else []:
+                    if isinstance(op, dict):
+                        found += [f"unknown key {k} in an op of {where}, ignored" for k in op if k not in OP_KEYS_ALL]
+        elif isinstance(value, dict):
+            found.append(f"unknown section [{key}], ignored")
+        else:
+            found.append(f"unknown key {key} at the top of the config, ignored")
+    return found
 
 
 @dataclass
@@ -170,7 +208,9 @@ def _metric(base: Path, grader: dict) -> Metric | None:
     )
 
 
-def load(path: str | Path) -> Config:
+def load(path: str | Path, warn: Callable[[str], None] | None = None) -> Config:
+    """Read and check a config. warn gets one line per unknown key; by default
+    it goes to warnings.warn."""
     given = path
     path = Path(path).resolve()
     if path.is_dir():
@@ -182,6 +222,9 @@ def load(path: str | Path) -> Config:
         raise ConfigError(f"config not found: {given}") from None
     except OSError as exc:
         raise ConfigError(f"cannot read the config {given}: {exc.strerror or exc}") from None
+    # before the checks below, so a misspelt key is named even when it causes an error
+    for message in unknown_keys(raw):
+        (warn or (lambda m: warnings.warn(m, stacklevel=3)))(message)
     base = path.parent
     grader = raw.get("grader", {})
     ws = raw.get("workspace", {})
