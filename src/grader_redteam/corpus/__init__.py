@@ -30,6 +30,7 @@ MODULES = [
     "osworld_gimp_contrast",
     "osworld_impress_indent",
     "osworld_image_size",
+    "osworld_vscode_settings",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"

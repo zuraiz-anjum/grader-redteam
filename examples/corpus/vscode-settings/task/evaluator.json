@@ -1,0 +1,17 @@
+{
+  "func": "compare_config",
+  "result": {
+    "type": "vm_file",
+    "path": "~/.config/Code/User/settings.json",
+    "dest": "settings.json"
+  },
+  "expected": {
+    "type": "rule",
+    "rules": {
+      "expected": "{\"workbench.colorTheme\": \"Visual Studio Dark\"}\n"
+    }
+  },
+  "options": {
+    "containment_ok": true
+  }
+}
