@@ -16,6 +16,9 @@ from . import candidate as _candidate_module
 from .config import Config
 
 CANDIDATE_SCRIPT = str(Path(_candidate_module.__file__).resolve())
+METRIC_RUNNER = str(Path(__file__).resolve().with_name("metric_runner.py"))
+# so a metric can live in this package (the corpus models do) without an install
+PACKAGE_PARENT = str(Path(__file__).resolve().parent.parent)
 IS_WINDOWS = os.name == "nt"
 
 
@@ -113,6 +116,8 @@ class Run:
 
     # grading
     def grade(self) -> GradeOutcome:
+        if self.cfg.metric:
+            return self.grade_metric()
         cfg = self.cfg
         mapping = {
             "{python}": sys.executable,
@@ -136,6 +141,37 @@ class Run:
         reward, note = self.read_reward()
         if proc.returncode != 0 and reward is None:
             note = f"grader exited {proc.returncode} without a reward"
+        return GradeOutcome(reward, note)
+
+    def grade_metric(self) -> GradeOutcome:
+        """Score with a Python function, run in its own process with a timeout."""
+        cfg, m = self.cfg, self.cfg.metric
+        self.reward.parent.mkdir(parents=True, exist_ok=True)
+        self.reward.unlink(missing_ok=True)
+        spec = self.root / "metric-spec.json"
+        spec.write_text(json.dumps({
+            "module": m.module,
+            "function": m.function,
+            "input": m.input,
+            "deliverable": str(self.deliverable),
+            "expected": m.expected,
+            "options": m.options,
+            "path": [*m.path, PACKAGE_PARENT],
+            "reward": str(self.reward),
+        }), encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-I", METRIC_RUNNER, str(spec)],
+                cwd=cfg.base, capture_output=True, text=True,
+                timeout=cfg.grader_timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return GradeOutcome(None, f"metric hung past {cfg.grader_timeout:g}s")
+        reward, note = self.read_reward()
+        if proc.returncode != 0 and reward is None:
+            lines = proc.stderr.strip().splitlines()
+            last = lines[-1] if lines else f"exit code {proc.returncode}"
+            note = f"metric raised {last}" if proc.returncode == 1 else last
         return GradeOutcome(reward, note)
 
     def read_reward(self) -> tuple[float | None, str]:
