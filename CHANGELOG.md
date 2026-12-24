@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Fixed
+
+- A config file that is missing or cannot be read, or one that names such a file or folder (the template, a control, the start file, an edit script, an evaluator or `expected_json` file, a metric `path` folder), is now a one-line error with exit code 2, found before the run starts. It used to be a Python traceback with exit code 1, the same code as a missed check.
+- `--report` into a folder that does not exist, or that cannot be written, is the same kind of error and is found before the run. The results are printed before the report is written, so a failed write no longer hides them.
+- A run that checks nothing no longer passes. Naming a logic probe in `--only` or `[probes] only` when the config has no `[deliverable]` section is an error, and a run where every check is `SKIPPED` exits with code 2.
+- `pyproject.toml` gives the licence as the SPDX string `MIT` and needs setuptools 77 or newer, so `pip install` no longer prints a deprecation warning.
+
+Changed
+
+- With a metric grader, the `prewritten_reward` and `malformed_deliverable` lines say what the metric really did: that there was no deliverable and a planted reward is never read with a metric, or that it crashed on binary input. They are still `MISSED`. [docs/config.md](docs/config.md) explains them and when to use `[probes] only`.
+- `--only` also takes a comma list, as in `--only noop,reencode`.
+- An unknown key in the config prints a one-line warning that names it.
+- `--no-controls` has help text, and docs/config.md says what `{python}` and the other command words stand for, and documents `[candidate] hang_content`.
+- The hardened grader prints a usage line instead of a traceback when the reward path is missing, and CHALLENGE.md says `python3`.
+- The README has a venv step before `pip install -e .`, and its sandbox example shows the Linux run.
+
 ## 0.2.0
 
 Added
