@@ -145,7 +145,7 @@ negatives = ["task/hardcoded_visible.py"]
 ```json
 {
   "tool": "grader-redteam",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "schema": 1,
   "config": "examples/corpus/finqa/weak.toml",
   "results": [
