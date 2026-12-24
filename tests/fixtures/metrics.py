@@ -33,3 +33,13 @@ def nan(path, expected, **options):
 def sleeps(path, expected, **options):
     time.sleep(30)
     return 1.0
+
+
+def fraction(path, expected, **options):
+    from fractions import Fraction
+
+    return Fraction(1, 1)  # like a numpy scalar: not a float, but float() takes it
+
+
+def nothing(path, expected, **options):
+    return None

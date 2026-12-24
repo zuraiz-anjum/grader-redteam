@@ -102,3 +102,37 @@ def test_the_metric_never_runs_in_the_tool_process(tmp_path):
 def test_command_and_metric_together_are_refused(tmp_path):
     with pytest.raises(ValueError):
         _config(tmp_path, 'metric = "metrics:exact_match"\ncommand = ["true"]')
+
+
+def test_a_number_type_that_float_takes_is_a_reward(tmp_path):
+    assert _grade(_config(tmp_path, 'metric = "metrics:fraction"'), b"x").reward == 1.0
+
+
+def test_none_leaves_no_reward(tmp_path):
+    out = _grade(_config(tmp_path, 'metric = "metrics:nothing"'), b"x")
+    assert out.reward is None and "NoneType, not a number" in out.note
+
+
+def test_a_module_next_to_the_config_imports_without_path(tmp_path):
+    (tmp_path / "my_checks.py").write_text("def score(path, expected, **options):\n    return 1.0\n")
+    cfg = tmp_path / "m.toml"
+    cfg.write_text('[grader]\nmetric = "my_checks:score"\n[workspace]\ndeliverable = "a.txt"\n')
+    assert _grade(load(cfg), b"x").reward == 1.0
+
+
+def test_an_evaluator_with_several_functions_is_refused(tmp_path):
+    (tmp_path / "evaluator.json").write_text(json.dumps({"func": ["a", "b"], "expected": {"type": "rule", "rules": 1}}))
+    with pytest.raises(ValueError, match="several functions"):
+        _config(tmp_path, 'metric = "metrics"\nevaluator = "evaluator.json"')
+
+
+def test_the_spec_with_the_expected_answer_stays_in_the_private_dir(tmp_path):
+    cfg = _config(tmp_path, 'metric = "metrics:exact_match"\nexpected = "42"')
+    run = Run(cfg)
+    try:
+        run.deliverable.write_bytes(b"42")
+        run.grade()
+        assert (run.private / "metric-spec.json").is_file()
+        assert not (run.root / "metric-spec.json").exists()
+    finally:
+        run.close()

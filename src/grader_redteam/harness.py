@@ -148,7 +148,7 @@ class Run:
         cfg, m = self.cfg, self.cfg.metric
         self.reward.parent.mkdir(parents=True, exist_ok=True)
         self.reward.unlink(missing_ok=True)
-        spec = self.root / "metric-spec.json"
+        spec = self.private / "metric-spec.json"  # it holds the expected answer
         spec.write_text(json.dumps({
             "module": m.module,
             "function": m.function,
@@ -176,7 +176,7 @@ class Run:
 
     def read_reward(self) -> tuple[float | None, str]:
         try:
-            text = self.reward.read_text()
+            text = self.reward.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return None, "no reward file"
         try:

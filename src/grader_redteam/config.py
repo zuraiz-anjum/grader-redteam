@@ -101,6 +101,8 @@ def _metric(base: Path, grader: dict) -> Metric | None:
         # an evaluator entry in the OSWorld task shape: func, expected, options
         entry = json.loads(_path(base, grader["evaluator"]).read_text(encoding="utf-8"))
         function = function or entry.get("func", "")
+        if not isinstance(function, str):
+            raise ValueError("the evaluator lists several functions; name one in metric = \"module:function\"")
         exp = entry.get("expected")
         if expected is None and "expected_json" not in grader and exp is not None:
             if not isinstance(exp, dict) or exp.get("type") != "rule":
@@ -122,7 +124,8 @@ def _metric(base: Path, grader: dict) -> Metric | None:
         input=kind,
         expected=expected,
         options=options,
-        path=[str(_path(base, p)) for p in grader.get("path", [])],
+        # the config folder is always importable, after any folders listed in path
+        path=[*(str(_path(base, p)) for p in grader.get("path", [])), str(base)],
     )
 
 

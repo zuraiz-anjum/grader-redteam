@@ -6,8 +6,8 @@ module, function, input ("path" or "text"), deliverable, expected, options,
 path (directories to import from) and reward (where to write the score).
 
 The function is called as function(deliverable, expected, **options), the
-shape of an OSWorld metric. A bool counts as 1 or 0. Anything that is not a
-number, or an exception, leaves no reward behind.
+shape of an OSWorld metric. Anything float() takes is the reward, so a
+bool counts as 1 or 0. Anything else, or an exception, leaves no reward.
 """
 
 import importlib
@@ -18,8 +18,9 @@ from pathlib import Path
 
 def main(spec_path: str) -> int:
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
-    for entry in reversed(spec["path"]):
-        sys.path.insert(0, entry)
+    # after the standard library and site-packages, so a file in the task
+    # folder cannot stand in for a module the metric imports
+    sys.path.extend(spec["path"])
     fn = getattr(importlib.import_module(spec["module"]), spec["function"])
     deliverable = Path(spec["deliverable"])
     if spec["input"] == "text":
@@ -30,12 +31,16 @@ def main(spec_path: str) -> int:
     else:
         arg = str(deliverable)
     value = fn(arg, spec["expected"], **spec["options"])
-    if isinstance(value, bool):
-        value = float(value)
-    if not isinstance(value, (int, float)):
+    if isinstance(value, (str, bytes)):
         print(f"metric returned {type(value).__name__}, not a number", file=sys.stderr)
         return 3
-    Path(spec["reward"]).write_text(json.dumps({"reward": float(value)}), encoding="utf-8")
+    try:
+        # also takes numpy scalars, which many metrics return
+        value = float(value)
+    except (TypeError, ValueError):
+        print(f"metric returned {type(value).__name__}, not a number", file=sys.stderr)
+        return 3
+    Path(spec["reward"]).write_text(json.dumps({"reward": value}), encoding="utf-8")
     return 0
 
 
