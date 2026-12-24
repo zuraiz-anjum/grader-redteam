@@ -1,0 +1,26 @@
+# A model of the check fixed in https://github.com/rhesis-ai/rhesis/pull/3603
+# (src/grader_redteam/corpus/rhesis_judge_align.py). fixed.toml is the same
+# task with the fixed check. The deliverable here is the judge's reply.
+
+[grader]
+metric = "grader_redteam.corpus.rhesis_judge_align:weak"
+input = "text"
+expected_json = "task/contract.json"
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "verdicts.json"
+
+# each verdict answers a different criterion, so a copy over its neighbour
+# leaves that criterion without a verdict
+[deliverable]
+format = "json"
+answer_lists = ["verdicts"]
+
+[probes]
+only = ["duplicate_item"]
+
+[controls]
+reference = "task/reference.json"
+negatives = ["task/second_broken.json"]

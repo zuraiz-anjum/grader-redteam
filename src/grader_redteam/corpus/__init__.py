@@ -32,6 +32,7 @@ MODULES = [
     "osworld_image_size",
     "osworld_vscode_settings",
     "osworld_calc_cf",
+    "rhesis_judge_align",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"
