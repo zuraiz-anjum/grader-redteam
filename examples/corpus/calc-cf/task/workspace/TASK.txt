@@ -1,0 +1,1 @@
+Highlight the two largest values in A1:A4 with a conditional formatting rule. Save the sheet as sheet.json.

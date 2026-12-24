@@ -1,0 +1,28 @@
+# A model of the check fixed in https://github.com/xlang-ai/OSWorld/pull/687
+# (src/grader_redteam/corpus/osworld_calc_cf.py). fixed.toml is the same
+# task with the fixed check.
+
+[grader]
+metric = "grader_redteam.corpus.osworld_calc_cf:weak"
+input = "text"
+expected = { highlighted = ["A2", "A4"] }
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "sheet.json"
+
+[deliverable]
+format = "json"
+
+# the same threshold, read from the fixed cell C1, which holds 6
+[[equivalent]]
+name = "threshold_in_a_fixed_cell"
+ops = [{ set = "rule.formula", value = "A1>$C$1" }]
+
+[probes]
+only = ["equivalents"]
+
+[controls]
+reference = "task/reference.json"
+negatives = ["task/largest_only.json"]

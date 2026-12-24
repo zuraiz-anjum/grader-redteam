@@ -31,6 +31,7 @@ MODULES = [
     "osworld_impress_indent",
     "osworld_image_size",
     "osworld_vscode_settings",
+    "osworld_calc_cf",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"
