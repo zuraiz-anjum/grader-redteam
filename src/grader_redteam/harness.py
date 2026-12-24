@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -145,12 +146,19 @@ class Run:
         try:
             data = json.loads(text)
         except json.JSONDecodeError:
-            return None, "reward file is not JSON or a number"
+            # a bare number in a reward.txt, the way many task harnesses write it
+            try:
+                data = float(text.strip())
+            except ValueError:
+                return None, "reward file is not JSON or a number"
         if isinstance(data, (int, float)):
             data = {"reward": float(data)}
         if not isinstance(data, dict) or not isinstance(data.get("reward"), (int, float)):
             return None, "reward file has no numeric reward"
         value = float(data["reward"])
+        if not math.isfinite(value):
+            # float() and json both accept nan and inf; neither is a verdict
+            return None, f"reward is not a finite number ({value:g})"
         return value, f"reward {value:g}"
 
     def close(self) -> None:
