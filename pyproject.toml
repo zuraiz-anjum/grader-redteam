@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "grader-redteam"
 version = "0.2.0"
 description = "Run generic exploit probes against an evaluation grader and see what it misses."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Zuraiz Anjum" }]
 requires-python = ">=3.10"
 dependencies = ['tomli>=1.1; python_version < "3.11"']
