@@ -33,6 +33,7 @@ MODULES = [
     "osworld_vscode_settings",
     "osworld_calc_cf",
     "rhesis_judge_align",
+    "openenv_tbench2_reward",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"
