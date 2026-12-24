@@ -10,7 +10,7 @@ what it needs.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from .config import Config
@@ -32,6 +32,8 @@ class Result:
     name: str
     status: str
     detail: str
+    family: str = ""
+    motivated_by: list[str] = field(default_factory=list)
 
 
 def _judge(name: str, run: Run, want_zero: bool = True) -> Result:
@@ -162,17 +164,39 @@ def controls(cfg: Config) -> list[Result]:
 
 
 def run_all(cfg: Config, only: list[str] | None = None, with_controls: bool = True) -> list[Result]:
+    from .families import FAMILIES, FAMILY_PRS
+
+    wanted = only or cfg.only
     results = []
     for name, probe in PROBES.items():
-        if only and name not in only:
+        if wanted and name not in wanted:
             continue
         run = Run(cfg)
         try:
-            results.append(probe(cfg, run))
+            res = probe(cfg, run)
         except Exception as exc:  # a probe crashing is itself worth reporting
-            results.append(Result(name, MISSED, f"probe error: {exc!r}"))
+            res = Result(name, MISSED, f"probe error: {exc!r}")
         finally:
             run.close()
+        res.family = name
+        results.append(res)
+    # the families built on [deliverable] run only for configs that have one,
+    # so a 0.1 config prints exactly what it printed before
+    if cfg.has_deliverable:
+        for name, family in FAMILIES.items():
+            if wanted and name not in wanted:
+                continue
+            try:
+                found = family(cfg)
+            except Exception as exc:
+                found = [Result(name, MISSED, f"probe error: {exc!r}")]
+            for res in found:
+                res.family = name
+                res.motivated_by = list(FAMILY_PRS[name])
+            results += found
     if with_controls and not only:
-        results += controls(cfg)
+        found = controls(cfg)
+        for res in found:
+            res.family = "control"
+        results += found
     return results
