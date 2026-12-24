@@ -16,6 +16,19 @@ def test_list_path_allows_a_key_with_a_dot(tmp_path):
     assert json.loads(out) == {"a.b": 2}
 
 
+def test_a_dict_key_made_of_digits_stays_a_key(tmp_path):
+    doc = b'{"years": {"2023": {"v": 1}}, "rows": [1, 2]}'
+    out = apply(doc, [{"set": "years.2023.v", "value": 2}, {"set": "rows.1", "value": 9}], tmp_path)
+    assert json.loads(out) == {"years": {"2023": {"v": 2}}, "rows": [1, 9]}
+    out = apply(doc, [{"delete": "years.2023"}], tmp_path)
+    assert json.loads(out) == {"years": {}, "rows": [1, 2]}
+
+
+def test_a_word_is_not_a_list_index(tmp_path):
+    with pytest.raises(EditError):
+        apply(b'{"rows": [1]}', [{"set": "rows.x", "value": 1}], tmp_path)
+
+
 def test_replace_text_and_pattern(tmp_path):
     assert apply(b"4.5%, 6.0%", [{"replace": "4.5%", "with": "2023: 4.5%"}], tmp_path) == b"2023: 4.5%, 6.0%"
     assert apply(b"a1 a2", [{"replace": r"a(\d)", "with": r"b\1", "regex": True}], tmp_path) == b"b1 b2"

@@ -11,7 +11,8 @@ An edit is a list of operations, applied in order to the bytes of a file:
     {builtin = "trailing_comma"}      one of the BUILTINS below
 
 A path is dotted ("paragraphs.2.marL"), or a list (["a.b", 0]) when a key
-has a dot in it. A list index is a number.
+has a dot in it. A part is read as a list index only where it meets a
+list, so a dict key such as "2023" stays a key.
 """
 
 from __future__ import annotations
@@ -34,17 +35,24 @@ class EditError(ValueError):
 
 # helpers
 
-def _path(spec: Any) -> list[Any]:
+def _path(spec: Any) -> list[str]:
     parts = spec if isinstance(spec, list) else str(spec).split(".")
-    out: list[Any] = []
-    for p in parts:
-        if isinstance(p, int) or (isinstance(p, str) and p.lstrip("-").isdigit()):
-            out.append(int(p))
-        else:
-            out.append(p)
-    if not out:
+    if not parts:
         raise EditError("empty path")
-    return out
+    return [str(p) for p in parts]
+
+
+def key_in(container: Any, part: str) -> Any:
+    """A path part is a list index only when the container is a list, so a
+    dict key such as "2023" stays a string."""
+    if isinstance(container, list):
+        try:
+            return int(part)
+        except ValueError:
+            raise EditError(f"{part!r} is not a list index") from None
+    if isinstance(container, dict):
+        return part
+    raise EditError(f"cannot look up {part!r} in a {type(container).__name__}")
 
 
 def _load_json(data: bytes) -> Any:
@@ -60,12 +68,12 @@ def _dump_json(obj: Any) -> bytes:
 
 def _walk(obj: Any, path: list[Any]) -> tuple[Any, Any]:
     """Return the container that holds the last key, and that key."""
-    for key in path[:-1]:
+    for part in path[:-1]:
         try:
-            obj = obj[key]
-        except (KeyError, IndexError, TypeError):
-            raise EditError(f"no {key!r} in the document") from None
-    return obj, path[-1]
+            obj = obj[key_in(obj, part)]
+        except (KeyError, IndexError):
+            raise EditError(f"no {part!r} in the document") from None
+    return obj, key_in(obj, path[-1])
 
 
 def _set(data: bytes, path: Any, value: Any) -> bytes:
@@ -73,7 +81,7 @@ def _set(data: bytes, path: Any, value: Any) -> bytes:
     holder, key = _walk(doc, _path(path))
     try:
         holder[key] = value
-    except (IndexError, TypeError):
+    except IndexError:
         raise EditError(f"cannot set {key!r}") from None
     return _dump_json(doc)
 
@@ -83,7 +91,7 @@ def _delete(data: bytes, path: Any) -> bytes:
     holder, key = _walk(doc, _path(path))
     try:
         del holder[key]
-    except (KeyError, IndexError, TypeError):
+    except (KeyError, IndexError):
         raise EditError(f"no {key!r} to delete") from None
     return _dump_json(doc)
 
