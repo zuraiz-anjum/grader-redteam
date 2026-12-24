@@ -4,7 +4,7 @@
 
 Added
 
-- `grader-redteam corpus`: small runnable models of checker bugs fixed in merged pull requests to OSWorld, OpenEnv and Rhesis. Each has a weak checker with the defect, the fixed checker, and the inputs from the pull request. See [docs/results.md](docs/results.md).
+- `grader-redteam corpus`: small runnable models of checker bugs fixed in merged pull requests to OSWorld, OpenEnv and Rhesis. Each has a weak checker with the defect, the fixed checker, and the inputs from the pull request where the toy data allows. See [docs/results.md](docs/results.md).
 - Logic probes, which run when a config has a `[deliverable]` section: `untouched_input`, `reencode`, `equivalents`, `mutations`, `both_answers` and `duplicate_item`. Each one names the pull requests that motivated it in `grader-redteam list` and in the JSON report.
 - An edit library for the variants these probes write (`set`, `delete`, `replace`, `append`, `prepend`, `script`, and the built in `trailing_comma` and `comment_line` for JSONC).
 - A metric adapter: `[grader] metric = "module:function"` scores the deliverable with a Python function, called as `function(deliverable, expected, **options)` in its own process with a timeout. `evaluator = "file.json"` reads the expected rule and options from an evaluator entry in the OSWorld task shape.
@@ -16,11 +16,11 @@ Changed
 
 - The reward reader takes a bare number, as in a `reward.txt`, and treats a `nan` or `inf` reward as no verdict (MISSED, with "reward is not a finite number") instead of as a score.
 - `--json` now prints an object with `tool`, `version`, `schema`, `config`, `results` and `summary`. In 0.1 it printed a bare list of results. Each result also has `family` and `motivated_by`.
-- `--only` also takes a logic probe family.
+- `--only` also takes a logic probe family, and an unknown probe name is now an error instead of a run that checks nothing.
 
 Unchanged
 
-- The eight sandbox probes, the controls and the text output. A 0.1 config without a `[deliverable]` section prints exactly what it printed before.
+- The eight sandbox probes, the controls and the text output. A 0.1 config without a `[deliverable]` section prints what it printed before, unless its grader writes a reward that is not JSON, or one that is nan or inf (see Changed).
 
 ## 0.1.0
 

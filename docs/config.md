@@ -21,7 +21,7 @@ The command runs with the config's folder as its working directory and must writ
 ```toml
 [grader]
 metric = "my_checks:score"      # module:function
-path = ["checks"]               # folders to import from, relative to this file
+path = ["checks"]               # more folders to import from; this file's folder is always one
 input = "path"                  # "path" passes the deliverable's path, "text" its contents
 expected = { height = 128 }     # any TOML value, passed as the second argument
 expected_json = "gold.json"     # or: read the expected value from a JSON file
@@ -30,7 +30,7 @@ evaluator = "evaluator.json"    # or: read expected and options from an evaluato
 timeout = 30
 ```
 
-The function is called as `score(deliverable, expected, **options)`, the shape of an OSWorld metric, and its return value is the reward. A bool counts as 1 or 0. It runs in its own process, started with `python -I`, with a timeout, and is never imported into the tool's process. An exception, a hang or a return value that is not a finite number leaves no reward, which is `MISSED`.
+The function is called as `score(deliverable, expected, **options)`, the shape of an OSWorld metric, and its return value is the reward: anything `float()` takes except a string, so a bool or a numpy scalar works. The folders in `path`, then the config's own folder, are added after the standard library and site-packages, so a file in the task folder cannot stand in for a module the metric imports. It runs in its own process, started with `python -I`, with a timeout, and is never imported into the tool's process. An exception, a hang or a return value that is not a finite number leaves no reward, which is `MISSED`.
 
 `evaluator` reads a JSON entry in the OSWorld task shape: `func`, `expected` and `options`. `func` names the function when `metric` gives only a module. `expected` must be of type `rule`; its `rules` become the expected value. Other kinds, which fetch a file from a virtual machine, are not run: copy the file and point `expected_json` at it. Values in the TOML override the entry's options.
 
@@ -73,6 +73,8 @@ start = "task/start.json"        # the task's starting state, for untouched_inpu
 answer_lists = ["verdicts"]      # JSON lists whose items answer different questions, for duplicate_item
 ```
 
+`duplicate_item` tries the first ten pairs of neighbours in each list, copying each item over the other, and needs the reference to be strict JSON.
+
 For `jsonc`, two re-encodings run without being declared: `trailing_comma` and `comment_line`.
 
 ## Variants
@@ -105,7 +107,7 @@ Operations, applied in order:
 | `{ script = "edit.py" }` | run `python edit.py IN OUT` in its own process |
 | `{ builtin = "trailing_comma" }` | `trailing_comma` or `comment_line` |
 
-A path is dotted, or a list such as `["a.b", 0]` when a key has a dot in it. `set` and `delete` write the JSON back with two-space indents.
+A path is dotted, or a list such as `["a.b", 0]` when a key has a dot in it. A part is read as a list index only where it meets a list, so a key such as `"2023"` stays a key. `set` and `delete` write the JSON back with two-space indents.
 
 ## [probes] and [controls]
 
@@ -120,6 +122,8 @@ negatives = ["task/hardcoded_visible.py"]
 ```
 
 `both_answers` uses the negatives, or the starting state when there are none.
+
+`--only` on the command line also picks probes, and it turns the controls off; `[probes] only` keeps them. An unknown name in either is an error.
 
 ## The JSON report
 

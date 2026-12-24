@@ -6,7 +6,7 @@ Tests for the graders that score AI models: does the grader give 0 to a wrong an
 $ git clone https://github.com/zuraiz-anjum/grader-redteam.git && cd grader-redteam
 $ pip install -e .
 $ grader-redteam corpus
-Grader bugs fixed in public benchmarks, each as a weak and a fixed model.
+Grader bugs fixed in public benchmarks and eval libraries, each as a weak and a fixed model.
 
 case                 upstream PR              weak    fixed   input
 gimp-contrast        xlang-ai/OSWorld#876     MISSED  CAUGHT  untouched picture, saved with alpha
@@ -22,7 +22,7 @@ finqa                openenv/OpenEnv#1569     MISSED  OK      2023: 4.5%, 2024: 
 Every check: grader-redteam corpus --all
 ```
 
-Each row is a checker bug in a public benchmark, fixed in a pull request of mine that the project merged. The weak model has the bug in the same shape, written fresh in a few lines; the fixed model has the fix. `MISSED` is a wrong verdict or a crash, `CAUGHT` a wrong answer scored 0, `OK` a right answer scored 1.
+Each row is a checker bug in a public benchmark or eval library, fixed in a pull request of mine that the project merged. The weak model has the bug in the same shape, written for toy data; the fixed model has the fix. `MISSED` is a wrong verdict or a crash, `CAUGHT` a wrong answer scored 0, `OK` a right answer scored 1.
 
 | case | merged fix | what the checker did |
 |:--|:--|:--|
@@ -35,7 +35,13 @@ Each row is a checker bug in a public benchmark, fixed in a pull request of mine
 | tbench2-reward | [OpenEnv#1570](https://github.com/openenv/OpenEnv/pull/1570) | took nan and inf in reward.txt as rewards |
 | finqa | [OpenEnv#1569](https://github.com/openenv/OpenEnv/pull/1569) | parsed the raw labelled answer in its percentage points fallback |
 
-The tool did not find these bugs; the models and probes came after the fixes. Every case but tbench2-reward, whose bug sits in the code that reads the reward, is now caught by a probe you can run on your own grader. Details, and how two of the fixes reached main: [docs/results.md](docs/results.md).
+The tool did not find these bugs; the models and probes came after the fixes. What the probes do with them:
+
+- Two cases are found by edits the tool makes on its own. For vscode-settings, the built in JSONC re-encodings and `both_answers` report the weak model; for rhesis-judge-align, `duplicate_item` does, once the config names the list of verdicts.
+- Five more are found once you declare the variant that triggers them, as each example config does: an alpha channel, a hanging indent, a transparent colour key, a fixed cell reference, a year label. The probe is generic; the variant is about your task.
+- tbench2-reward has no probe. Its bad value comes from the task's verifier, not from the candidate. This tool's own reward reader has the fix.
+
+Details, and how two of the fixes reached main: [docs/results.md](docs/results.md).
 
 ## Probes
 
