@@ -1,0 +1,2 @@
+# keep LF on every OS, so the example files and the README match what the tests generate
+* text=auto eol=lf
