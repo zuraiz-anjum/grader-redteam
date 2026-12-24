@@ -1,0 +1,1 @@
+Resize the picture to 128x128 and save it as resized.json.

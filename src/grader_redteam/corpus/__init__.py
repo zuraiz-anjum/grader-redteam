@@ -29,6 +29,7 @@ from typing import Any
 MODULES = [
     "osworld_gimp_contrast",
     "osworld_impress_indent",
+    "osworld_image_size",
 ]
 
 CAUGHT, MISSED, OK = "CAUGHT", "MISSED", "OK"

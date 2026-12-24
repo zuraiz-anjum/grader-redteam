@@ -1,0 +1,28 @@
+# A model of the check fixed in https://github.com/xlang-ai/OSWorld/pull/686
+# (src/grader_redteam/corpus/osworld_image_size.py). fixed.toml is the same
+# task with the fixed check.
+
+[grader]
+metric = "grader_redteam.corpus.osworld_image_size:weak"
+input = "text"
+expected = { height = 128, width = 128 }
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "resized.json"
+
+[deliverable]
+format = "json"
+
+# the same pixels saved as an indexed PNG whose transparent index is the border
+[[reencode]]
+name = "indexed_with_key"
+ops = [{ set = "mode", value = "P" }, { set = "info.transparency", value = 0 }]
+
+[probes]
+only = ["reencode"]
+
+[controls]
+reference = "task/reference.json"
+negatives = ["task/not_resized.json"]
