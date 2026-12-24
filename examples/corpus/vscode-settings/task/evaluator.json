@@ -2,7 +2,7 @@
   "func": "compare_config",
   "result": {
     "type": "vm_file",
-    "path": "~/.config/Code/User/settings.json",
+    "path": "/home/user/.config/Code/User/settings.json",
     "dest": "settings.json"
   },
   "expected": {

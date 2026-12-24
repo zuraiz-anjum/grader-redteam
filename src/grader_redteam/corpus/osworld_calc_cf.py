@@ -11,7 +11,10 @@ group, then tested the single-cell case with:
 findall gives an empty string for a group that did not match, never None,
 so the single-cell branch never ran. A rule that points at one fixed cell,
 like A1>$C$1, built the range "C1:" and raised a ValueError out of
-compare_table. The fix tests `not m[2] and not m[3]`.
+compare_table. The fix for this crash tests `not m[2] and not m[3]`. (The
+PR also binds each reference's value by name, and the maintainer's PR 753
+added one more fix; neither is modelled here.) The model's pattern has the
+same four groups as the upstream one, since the bug lives in them.
 
 The example is the PR's: A1:A4 hold 3, 8, 5 and 12, C1 holds 6, and a
 result rule A1>$C$1 highlights the same two cells as a Top-2 gold rule. It

@@ -19,6 +19,7 @@ top-level objects outright, so the appended object no longer counts.
 from __future__ import annotations
 
 import json
+import re
 
 from . import Check
 
@@ -42,40 +43,25 @@ def _is_subset(expected, actual) -> bool:
     return expected == actual
 
 
+# one token at a time: a string (kept whole), a comment, or a comma that
+# only closes a list or an object
+_JSONC_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\n]*|/\*.*?\*/|,(?=\s*[\]}])', re.S)
+
+
+def _drop_comments_and_trailing_commas(m: re.Match) -> str:
+    token = m.group(0)
+    if token.startswith('"'):
+        return token
+    return " " if token.startswith("/") else ""
+
+
 def load_jsonc(text: str):
-    """Read JSON with // and /* */ comments and trailing commas. None if unreadable."""
-    text = text.lstrip("\ufeff")
-    out: list[str] = []
-    i, n = 0, len(text)
+    """Read JSON with // and /* */ comments and trailing commas, which VS Code
+    allows in settings.json. None if it cannot be read, including a file with
+    more than one top-level value."""
+    cleaned = _JSONC_TOKEN.sub(_drop_comments_and_trailing_commas, text.lstrip("\ufeff"))
     try:
-        while i < n:
-            ch = text[i]
-            if ch == '"':
-                _, end = json.decoder.scanstring(text, i + 1)
-                out.append(text[i:end])
-                i = end
-            elif text.startswith("//", i):
-                j = text.find("\n", i)
-                i = n if j < 0 else j
-                out.append(" ")
-            elif text.startswith("/*", i):
-                j = text.find("*/", i + 2)
-                if j < 0:
-                    return None
-                i = j + 2
-                out.append(" ")
-            elif ch in "}]":
-                kept = "".join(out).rstrip()
-                if kept.endswith(","):
-                    kept = kept[:-1].rstrip()
-                    if not kept or kept[-1] in "[{,":
-                        return None
-                out = [kept, ch]
-                i += 1
-            else:
-                out.append(ch)
-                i += 1
-        return json.loads("".join(out))
+        return json.loads(cleaned)
     except (ValueError, RecursionError):
         return None
 

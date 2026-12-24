@@ -2,7 +2,7 @@
 
 Models openenv/OpenEnv#1569. The real code is compute_reward in
 envs/finqa_env/server/rewards.py. When the ground truth has one \\boxed{}
-per value, it splits the answer on commas, strips a leading label such as
+per value, it splits the answer on commas or semicolons, strips a leading label such as
 "2023:" from each part, and compares. If that fails, a percentage points
 fallback reads "4.5%" as 4.5 rather than 0.045. That fallback parsed the
 raw part, label still on, got no number, and failed the answer. The fix
@@ -10,9 +10,10 @@ passes the cleaned part to the fallback.
 
 The example is the PR's: "2023: 4.5%, 2024: 6.0%" against
 \\boxed{4.5} \\boxed{6.0} scored 0, and the same answer without the year
-labels scored 1. This model covers only the case with several boxed values.
-Two numbers match when the relative error is at most 1% and the absolute
-difference at most 1.0, the function's defaults.
+labels scored 1. This model covers only the case with several boxed values,
+and keeps the real function's rules for when two numbers match: at most 1%
+relative error and at most 1.0 apart (its defaults), or within 0.001 when
+the truth is 0.
 """
 
 from __future__ import annotations
@@ -33,7 +34,6 @@ EXPECTED = r"\boxed{4.5} \boxed{6.0}"
 OPTIONS: dict = {}
 
 BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
-LABEL = re.compile(r"^[^:]*:\s*")
 
 
 def _number(s: str, percent_as_fraction: bool = True) -> float | None:
@@ -46,23 +46,22 @@ def _number(s: str, percent_as_fraction: bool = True) -> float | None:
     return value / 100 if pct and percent_as_fraction else value
 
 
-def _close(pred: float | None, truth: float | None, tolerance=0.01, max_abs=1.0) -> bool:
+def _close(pred: float | None, truth: float | None) -> bool:
     if pred is None or truth is None:
         return False
-    if truth == 0:
-        return abs(pred) < 0.001
-    return abs(pred - truth) / abs(truth) <= tolerance and abs(pred - truth) <= max_abs
+    gap = abs(pred - truth)
+    return gap < 0.001 if truth == 0 else gap <= min(0.01 * abs(truth), 1.0)
 
 
 def _score(text: str, ground_truth: str, fixed_fallback: bool) -> float:
     truths = [t.strip() for t in BOXED.findall(ground_truth)]
     if len(truths) < 2:
         raise ValueError("this model covers only several boxed values")
-    preds = re.split(r"[,;]\s*", text.strip())
+    preds = [p.strip() for p in text.replace(";", ",").split(",")]
     if len(preds) != len(truths):
         return 0.0
     for pred, truth in zip(preds, truths):
-        cleaned = LABEL.sub("", pred) if ":" in pred else pred
+        cleaned = pred.split(":", 1)[1].strip() if ":" in pred else pred  # drop "2023:"
         if _close(_number(cleaned), _number(truth)):
             continue
         # percentage points: read 4.5% as 4.5

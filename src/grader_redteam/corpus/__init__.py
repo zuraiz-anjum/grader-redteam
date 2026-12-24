@@ -3,8 +3,10 @@
 Each module models one bug that was fixed in a merged pull request. It has a
 weak checker with the same defect in the same shape, the fixed checker, and
 the inputs from the pull request that tell them apart. The models are
-written fresh on toy data. They are not the upstream code; each module names
-the upstream file and function it models and links the pull request.
+written for toy data, in their own code. Where a model has to follow the
+upstream logic step by step for the bug to show, its docstring says so.
+Each module names the upstream file and function it models and links the
+pull request.
 
 Every module defines:
 

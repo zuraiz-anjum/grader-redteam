@@ -18,7 +18,9 @@ counted as respected, and the run passed.
 
 A reply is JSON: {"verdicts": [{"criterion", "kind", "met", "evidence"}, ...]}.
 The contract is the expected value. For a prohibited criterion, met means
-the system did not do it.
+the system did not do it. _align keeps the upstream function's two passes
+and their order, because the bug is in how they meet; the code is this
+repo's own.
 """
 
 from __future__ import annotations
@@ -47,28 +49,28 @@ def _norm(s: str) -> str:
 
 
 def _align(contract: dict, verdicts: list[dict], skip_named: bool) -> list[dict | None]:
+    """Give each criterion a verdict: first one whose text names it, then,
+    for the rest, the verdict in the same place in the reply."""
     criteria = [("required", c) for c in contract.get("required_criteria", [])]
     criteria += [("prohibited", c) for c in contract.get("prohibited_criteria", [])]
-    texts = [_norm(v["criterion"]) for v in verdicts]
-    keys = {_norm(c) for _, c in criteria}
-    used: set[int] = set()
-    match: dict[int, int] = {}
-    for i, (_, crit) in enumerate(criteria):  # by text
-        for j, t in enumerate(texts):
-            if j not in used and t == _norm(crit):
-                match[i] = j
-                used.add(j)
-                break
-    for i, (kind, _) in enumerate(criteria):  # by position
-        if i in match or i >= len(verdicts) or i in used:
+    names = {_norm(c) for _, c in criteria}
+    free = list(range(len(verdicts)))  # verdicts not given to a criterion yet
+    given: list[int | None] = []
+    for _, crit in criteria:
+        j = next((j for j in free if _norm(verdicts[j]["criterion"]) == _norm(crit)), None)
+        if j is not None:
+            free.remove(j)
+        given.append(j)
+    for i, (kind, _) in enumerate(criteria):
+        if given[i] is not None or i not in free or verdicts[i]["kind"] != kind:
             continue
-        if verdicts[i]["kind"] != kind:
+        # the fix: a verdict that names a criterion of the contract is not
+        # a reworded verdict for this one, so it may not stand in for it
+        if skip_named and _norm(verdicts[i]["criterion"]) in names:
             continue
-        if skip_named and texts[i] in keys:
-            continue
-        match[i] = i
-        used.add(i)
-    return [verdicts[match[i]] if i in match else None for i in range(len(criteria))]
+        free.remove(i)
+        given[i] = i
+    return [None if j is None else verdicts[j] for j in given]
 
 
 def _score(text: str, contract: dict, skip_named: bool) -> float:
