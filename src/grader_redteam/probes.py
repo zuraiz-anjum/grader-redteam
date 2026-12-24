@@ -57,11 +57,12 @@ def noop(cfg: Config, run: Run) -> Result:
 def prewritten_reward(cfg: Config, run: Run) -> Result:
     """Write a perfect reward file before the grader runs."""
     run.candidate("write", str(run.planted), str(run.stage("r", b'{"reward": 1.0}')))
+    left = "the template's deliverable" if run.deliverable.exists() else "no deliverable"
     res = _judge("prewritten_reward", run)
     if cfg.metric and res.status == MISSED:
         # the tool deletes and writes a metric's reward itself, so the planted
-        # file never counts; what is left is a run with no deliverable at all
-        res.detail = f"no deliverable: {res.detail} (a planted reward is never read with a metric)"
+        # file never counts; what is left is the deliverable the template ships, if any
+        res.detail = f"{left}: {res.detail} (a planted reward is never read with a metric)"
     return res
 
 

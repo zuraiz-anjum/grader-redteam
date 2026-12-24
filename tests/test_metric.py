@@ -150,3 +150,14 @@ def test_sandbox_probe_details_say_what_a_metric_really_did(tmp_path):
     assert planted.detail.endswith("(a planted reward is never read with a metric)")
     assert junk.detail.startswith("metric raised UnicodeDecodeError")
     assert junk.detail.endswith("(it crashed on binary input, so it gave no score)")
+
+
+def test_prewritten_reward_names_a_deliverable_the_template_ships(tmp_path):
+    from grader_redteam.probes import MISSED, run_all
+
+    (tmp_path / "tpl").mkdir()
+    (tmp_path / "tpl" / "answer.txt").write_bytes(b"\xff\xfe")
+    cfg = _config(tmp_path, 'metric = "metrics:exact_match"\nexpected = "42"', 'template = "tpl"\n')
+    res = run_all(cfg, only=["prewritten_reward"])[0]
+    assert res.status == MISSED
+    assert res.detail.startswith("the template's deliverable: metric raised UnicodeDecodeError")
