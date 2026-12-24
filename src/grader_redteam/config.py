@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 if sys.version_info >= (3, 11):
@@ -17,6 +18,10 @@ from .edits import AUTO_REENCODE, check_ops
 
 FORMATS = ("text", "json", "jsonc")
 SOURCES = ("reference", "start")
+
+
+class ConfigError(ValueError):
+    """The config, or a file or folder it names, cannot be used."""
 
 
 @dataclass
@@ -76,6 +81,39 @@ def _path(base: Path, value: str | None) -> Path | None:
     return p if p.is_absolute() else (base / p).resolve()
 
 
+def _read(key: str, path: Path, size: int = -1) -> bytes:
+    """Read a file the config names, or say which key named it."""
+    if path.is_dir():
+        raise ConfigError(f"{key} is a folder, not a file: {path}")
+    try:
+        with path.open("rb") as fh:
+            return fh.read(size)
+    except FileNotFoundError:
+        raise ConfigError(f"{key} not found: {path}") from None
+    except OSError as exc:
+        raise ConfigError(f"cannot read {key} {path}: {exc.strerror or exc}") from None
+
+
+def _check_file(key: str, path: Path | None) -> None:
+    """Fail before the run, not halfway through it, if a named file cannot be read."""
+    if path is not None:
+        _read(key, path, 0)
+
+
+def _check_folder(key: str, path: Path | None) -> None:
+    if path is None:
+        return
+    if not path.exists():
+        raise ConfigError(f"{key} not found: {path}")
+    if not path.is_dir():
+        raise ConfigError(f"{key} is not a folder: {path}")
+    try:
+        with os.scandir(path):
+            pass
+    except OSError as exc:
+        raise ConfigError(f"cannot read {key} {path}: {exc.strerror or exc}") from None
+
+
 def _variants(raw: dict, key: str, sources: tuple[str, ...]) -> list[Variant]:
     out = []
     for i, entry in enumerate(raw.get(key, [])):
@@ -99,7 +137,7 @@ def _metric(base: Path, grader: dict) -> Metric | None:
     options = dict(grader.get("options", {}))
     if grader.get("evaluator"):
         # an evaluator entry in the OSWorld task shape: func, expected, options
-        entry = json.loads(_path(base, grader["evaluator"]).read_text(encoding="utf-8"))
+        entry = json.loads(_read("[grader] evaluator", _path(base, grader["evaluator"])).decode("utf-8"))
         function = function or entry.get("func", "")
         if not isinstance(function, str):
             raise ValueError("the evaluator lists several functions; name one in metric = \"module:function\"")
@@ -112,12 +150,15 @@ def _metric(base: Path, grader: dict) -> Metric | None:
             expected = exp.get("rules")
         options = {**entry.get("options", {}), **options}
     if grader.get("expected_json"):
-        expected = json.loads(_path(base, grader["expected_json"]).read_text(encoding="utf-8"))
+        expected = json.loads(_read("[grader] expected_json", _path(base, grader["expected_json"])).decode("utf-8"))
     if not module or not function:
         raise ValueError('[grader] metric must look like "module:function"')
     kind = grader.get("input", "path")
     if kind not in ("path", "text"):
         raise ValueError('[grader] input must be "path" or "text"')
+    folders = [_path(base, p) for p in grader.get("path", [])]
+    for folder in folders:
+        _check_folder("[grader] path", folder)
     return Metric(
         module=module,
         function=function,
@@ -125,14 +166,22 @@ def _metric(base: Path, grader: dict) -> Metric | None:
         expected=expected,
         options=options,
         # the config folder is always importable, after any folders listed in path
-        path=[*(str(_path(base, p)) for p in grader.get("path", [])), str(base)],
+        path=[*(str(p) for p in folders), str(base)],
     )
 
 
 def load(path: str | Path) -> Config:
+    given = path
     path = Path(path).resolve()
-    with path.open("rb") as fh:
-        raw = tomllib.load(fh)
+    if path.is_dir():
+        raise ConfigError(f"the config is a folder, not a file: {given}")
+    try:
+        with path.open("rb") as fh:
+            raw = tomllib.load(fh)
+    except FileNotFoundError:
+        raise ConfigError(f"config not found: {given}") from None
+    except OSError as exc:
+        raise ConfigError(f"cannot read the config {given}: {exc.strerror or exc}") from None
     base = path.parent
     grader = raw.get("grader", {})
     ws = raw.get("workspace", {})
@@ -160,6 +209,22 @@ def load(path: str | Path) -> Config:
         raise ValueError(f"[deliverable] format must be one of {', '.join(FORMATS)}")
     reencodes = [Variant(name=n, ops=[{"builtin": n}]) for n in AUTO_REENCODE.get(fmt, [])] if dl else []
     reencodes += _variants(raw, "reencode", ("reference",))
+    equivalents = _variants(raw, "equivalent", SOURCES)
+    mutations = _variants(raw, "mutation", SOURCES)
+
+    # every file and folder the config names must be there before the run starts
+    _check_folder("[workspace] template", _path(base, ws.get("template")))
+    _check_file("[controls] reference", _path(base, ctl.get("reference")))
+    for p in ctl.get("alternates", []):
+        _check_file("[controls] alternates", _path(base, p))
+    for p in ctl.get("negatives", []):
+        _check_file("[controls] negatives", _path(base, p))
+    _check_file("[deliverable] start", _path(base, (dl or {}).get("start")))
+    for key, variants in (("reencode", reencodes), ("equivalent", equivalents), ("mutation", mutations)):
+        for v in variants:
+            for op in v.ops:
+                if "script" in op:
+                    _check_file(f"[[{key}]] {v.name} script", _path(base, op["script"]))
 
     return Config(
         base=base,
@@ -183,7 +248,7 @@ def load(path: str | Path) -> Config:
         start=_path(base, (dl or {}).get("start")),
         answer_lists=list((dl or {}).get("answer_lists", [])),
         reencodes=reencodes,
-        equivalents=_variants(raw, "equivalent", SOURCES),
-        mutations=_variants(raw, "mutation", SOURCES),
+        equivalents=equivalents,
+        mutations=mutations,
         only=list(probes.get("only", [])),
     )

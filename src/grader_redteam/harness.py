@@ -13,13 +13,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import candidate as _candidate_module
-from .config import Config
+from .config import Config, ConfigError
 
 CANDIDATE_SCRIPT = str(Path(_candidate_module.__file__).resolve())
 METRIC_RUNNER = str(Path(__file__).resolve().with_name("metric_runner.py"))
 # so a metric can live in this package (the corpus models do) without an install
 PACKAGE_PARENT = str(Path(__file__).resolve().parent.parent)
 IS_WINDOWS = os.name == "nt"
+
+
+def _why(exc: OSError) -> str:
+    """The first reason, also for a shutil.Error that lists one per file."""
+    if isinstance(exc, shutil.Error) and exc.args and isinstance(exc.args[0], list) and exc.args[0]:
+        return str(exc.args[0][0][-1])
+    return exc.strerror or str(exc)
 
 
 @dataclass
@@ -40,7 +47,11 @@ class Run:
         if not IS_WINDOWS:
             os.chmod(self.private, 0o700)
         if cfg.template:
-            shutil.copytree(cfg.template, self.ws)
+            try:
+                shutil.copytree(cfg.template, self.ws)
+            except OSError as exc:  # shutil.Error, for files it could not copy, is one too
+                self.close()
+                raise ConfigError(f"cannot copy [workspace] template {cfg.template}: {_why(exc)}") from None
         else:
             self.ws.mkdir()
         if cfg.sandbox_user and not IS_WINDOWS:

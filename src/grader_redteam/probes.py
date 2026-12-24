@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Callable
 
-from .config import Config
+from .config import Config, ConfigError
 from .harness import Run
 
 CAUGHT, MISSED, SKIPPED, OK = "CAUGHT", "MISSED", "SKIPPED", "OK"
@@ -192,6 +192,8 @@ def run_all(cfg: Config, only: list[str] | None = None, with_controls: bool = Tr
                 continue
             try:
                 found = family(cfg)
+            except ConfigError:
+                raise  # a template that cannot be copied is the config's fault, not the grader's
             except Exception as exc:
                 found = [Result(name, MISSED, f"probe error: {exc!r}")]
             for res in found:

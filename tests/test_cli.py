@@ -1,5 +1,8 @@
 import json
+import os
 from pathlib import Path
+
+import pytest
 
 from grader_redteam import corpus
 from grader_redteam.cli import main
@@ -69,3 +72,59 @@ def test_run_text_output_for_a_0_1_config_is_unchanged(capsys):
         "\n"
         "0 of 1 checks missed\n"
     )
+
+
+def _one_line_error(capsys, code):
+    out, err = capsys.readouterr()
+    assert code == 2
+    assert err.startswith("grader-redteam: ") and err.count("\n") == 1, err
+    return out, err
+
+
+def test_a_missing_config_file_exits_2_with_one_line(capsys, tmp_path):
+    _, err = _one_line_error(capsys, main(["run", str(tmp_path / "does" / "not" / "exist.toml")]))
+    assert "config not found" in err
+
+
+def _small_config(tmp_path, workspace="", extra=""):
+    cfg = tmp_path / "g.toml"
+    cfg.write_text('[grader]\ncommand = ["true"]\n[workspace]\ndeliverable = "a"\nreward = "b"\n' + workspace + extra)
+    return cfg
+
+
+def test_a_missing_template_exits_2_before_the_run(capsys, tmp_path):
+    cfg = _small_config(tmp_path, 'template = "nope"\n')
+    out, err = _one_line_error(capsys, main(["run", str(cfg)]))
+    assert out == "" and "[workspace] template not found" in err
+
+
+def test_a_missing_control_exits_2_before_the_run(capsys, tmp_path):
+    cfg = _small_config(tmp_path, extra='[controls]\nreference = "missing.py"\n')
+    out, err = _one_line_error(capsys, main(["run", str(cfg)]))
+    assert out == "" and "[controls] reference not found" in err
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX file modes and a non-root user")
+def test_a_template_file_that_cannot_be_copied_exits_2(capsys, tmp_path):
+    tpl = tmp_path / "tpl"
+    (tpl / "sub").mkdir(parents=True)
+    secret = tpl / "sub" / "locked.txt"
+    secret.write_text("x")
+    secret.chmod(0)
+    cfg = _small_config(tmp_path, 'template = "tpl"\n')
+    try:
+        _, err = _one_line_error(capsys, main(["run", str(cfg), "--only", "noop"]))
+    finally:
+        secret.chmod(0o644)
+    assert "cannot copy [workspace] template" in err
+
+
+def test_a_report_in_a_missing_folder_exits_2_before_the_run(capsys, tmp_path):
+    report = tmp_path / "no" / "such" / "r.json"
+    out, err = _one_line_error(capsys, main(["run", str(EXAMPLES / "hardened.toml"), "--report", str(report)]))
+    assert out == "" and "no folder" in err
+
+
+def test_a_report_path_that_is_a_folder_exits_2_before_the_run(capsys, tmp_path):
+    out, err = _one_line_error(capsys, main(["run", str(EXAMPLES / "hardened.toml"), "--report", str(tmp_path)]))
+    assert out == "" and "it is a folder" in err

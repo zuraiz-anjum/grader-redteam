@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,9 +29,28 @@ def cmd_list() -> int:
     return 0
 
 
+def _report_problem(path: Path) -> str | None:
+    """Why the report could not be written there, checked before a long run."""
+    folder = path.parent
+    if path.is_dir():
+        return f"cannot write the report to {path}: it is a folder"
+    if not folder.is_dir():
+        return f"cannot write the report to {path}: no folder {folder}"
+    if path.exists() and not os.access(path, os.W_OK):
+        return f"cannot write the report to {path}: the file is read only"
+    if not path.exists() and not os.access(folder, os.W_OK | os.X_OK):
+        return f"cannot write the report to {path}: the folder is read only"
+    return None
+
+
 def cmd_run(args) -> int:
     from .report import build
 
+    if args.report:
+        problem = _report_problem(Path(args.report))
+        if problem:
+            print(f"grader-redteam: {problem}", file=sys.stderr)
+            return 2
     try:
         cfg = load(args.config)
         results = run_all(cfg, only=args.only, with_controls=not args.no_controls)
@@ -38,8 +58,6 @@ def cmd_run(args) -> int:
         print(f"grader-redteam: {exc}", file=sys.stderr)
         return 2
     report = build(results, args.config)
-    if args.report:
-        Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.json:
         print(json.dumps(report, indent=2))
     else:
@@ -47,6 +65,13 @@ def cmd_run(args) -> int:
             print(f"{res.status:8} {res.name:40} {res.detail}")
         missed = sum(r.status == "MISSED" for r in results)
         print(f"\n{missed} of {len(results)} checks missed")
+    if args.report:
+        # after the results are printed, so a failed write never hides them
+        try:
+            Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"grader-redteam: cannot write the report to {args.report}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
     return 1 if any(r.status == MISSED for r in results) else 0
 
 
