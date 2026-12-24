@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from . import __version__
@@ -30,8 +31,12 @@ def cmd_list() -> int:
 def cmd_run(args) -> int:
     from .report import build
 
-    cfg = load(args.config)
-    results = run_all(cfg, only=args.only, with_controls=not args.no_controls)
+    try:
+        cfg = load(args.config)
+        results = run_all(cfg, only=args.only, with_controls=not args.no_controls)
+    except ValueError as exc:
+        print(f"grader-redteam: {exc}", file=sys.stderr)
+        return 2
     report = build(results, args.config)
     if args.report:
         Path(args.report).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -59,6 +64,7 @@ def cmd_corpus(args) -> int:
         print(json.dumps({
             "tool": "grader-redteam",
             "version": __version__,
+            "schema": 1,
             "cases": [
                 {
                     "id": case.ID,
@@ -81,7 +87,7 @@ def cmd_corpus(args) -> int:
         }, indent=2))
         return 0 if healthy else 1
 
-    print("Grader bugs fixed in public benchmarks, each as a weak and a fixed model.\n")
+    print("Grader bugs fixed in public benchmarks and eval libraries, each as a weak and a fixed model.\n")
     print(f"{'case':20} {'upstream PR':24} {'weak':7} {'fixed':7} input")
     for case, checks in rows:
         shown = checks if args.all else [x for x in checks if x[0].headline]
@@ -102,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run the battery against a config")
     r.add_argument("config")
-    r.add_argument("--only", action="append", help="run just this probe or probe family (repeatable)")
+    r.add_argument("--only", action="append", help="run just this probe or probe family (repeatable); turns the controls off")
     r.add_argument("--no-controls", action="store_true")
     r.add_argument("--json", action="store_true", help="print the report as JSON")
     r.add_argument("--report", metavar="FILE", help="also write the JSON report to FILE")

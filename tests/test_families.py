@@ -23,14 +23,23 @@ def _missed_families(results):
     return {r.family for r in results if r.status == MISSED and r.family != "control"}
 
 
+def _run(case_id, impl, every_family):
+    cfg = load(EXAMPLES / case_id / f"{impl}.toml")
+    if every_family:
+        # every logic probe, not just the ones the example lists, so a probe
+        # that misses the weak model without being linked to it shows up
+        cfg.only = list(FAMILIES)
+    return run_all(cfg)
+
+
 @pytest.fixture(scope="module")
 def outcomes():
-    out = {}
-    for case_id in WITH_TASK:
-        out[case_id] = {
-            impl: run_all(load(EXAMPLES / case_id / f"{impl}.toml")) for impl in ("weak", "fixed")
-        }
-    return out
+    return {c: {i: _run(c, i, every_family=False) for i in ("weak", "fixed")} for c in WITH_TASK}
+
+
+@pytest.fixture(scope="module")
+def every_family():
+    return {c: {i: _run(c, i, every_family=True) for i in ("weak", "fixed")} for c in WITH_TASK}
 
 
 def test_every_example_task_is_a_corpus_case():
@@ -43,13 +52,18 @@ def test_only_the_reward_reader_case_has_no_task():
 
 
 @pytest.mark.parametrize("case_id", WITH_TASK)
-def test_the_linked_probes_are_exactly_the_ones_that_miss_the_weak_model(outcomes, case_id):
+def test_the_linked_probes_are_exactly_the_ones_that_miss_the_weak_model(every_family, case_id):
+    assert _missed_families(every_family[case_id]["weak"]) == set(CASES[case_id].PROBES)
+
+
+@pytest.mark.parametrize("case_id", WITH_TASK)
+def test_the_example_config_runs_every_linked_probe(outcomes, case_id):
     assert _missed_families(outcomes[case_id]["weak"]) == set(CASES[case_id].PROBES)
 
 
 @pytest.mark.parametrize("case_id", WITH_TASK)
-def test_nothing_is_missed_on_the_fixed_model(outcomes, case_id):
-    missed = [r for r in outcomes[case_id]["fixed"] if r.status == MISSED]
+def test_nothing_is_missed_on_the_fixed_model(every_family, case_id):
+    missed = [r for r in every_family[case_id]["fixed"] if r.status == MISSED]
     assert not missed, missed
 
 
@@ -81,6 +95,19 @@ def test_logic_probes_report_their_pull_requests(outcomes):
 
 
 # the families on configs that leave out what they need
+
+def test_an_unknown_probe_name_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="unknown probe"):
+        run_all(_bare(tmp_path), only=["reencod"])
+
+
+def test_a_missing_answer_list_is_skipped_not_missed(tmp_path):
+    (tmp_path / "ref.json").write_text('{"verdicts": [1, 2]}')
+    cfg = _bare(tmp_path, '[controls]\nreference = "ref.json"\n')
+    cfg.answer_lists = ["verdict"]
+    (res,) = run_all(cfg, only=["duplicate_item"])
+    assert res.status == SKIPPED and "no list at verdict" in res.detail
+
 
 def _bare(tmp_path, extra=""):
     (tmp_path / "ref.txt").write_text("42\n")

@@ -167,6 +167,10 @@ def run_all(cfg: Config, only: list[str] | None = None, with_controls: bool = Tr
     from .families import FAMILIES, FAMILY_PRS
 
     wanted = only or cfg.only
+    unknown = [n for n in wanted if n not in PROBES and n not in FAMILIES]
+    if unknown:
+        # a typo here would otherwise run nothing and pass
+        raise ValueError(f"unknown probe: {', '.join(unknown)} (see grader-redteam list)")
     results = []
     for name, probe in PROBES.items():
         if wanted and name not in wanted:

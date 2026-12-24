@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import Config, Variant
-from .edits import EditError, apply
+from .edits import EditError, apply, key_in
 from .harness import GradeOutcome, Run
 from .probes import CAUGHT, MISSED, OK, SKIPPED, Result
 
@@ -166,7 +166,7 @@ def both_answers(cfg: Config) -> list[Result]:
 
 def _get(doc: Any, path: str) -> Any:
     for part in path.split("."):
-        doc = doc[int(part)] if isinstance(doc, list) else doc[part]
+        doc = doc[key_in(doc, part)]
     return doc
 
 
@@ -176,11 +176,18 @@ def duplicate_item(cfg: Config) -> list[Result]:
         return [Result("duplicate_item", SKIPPED, "no [deliverable] answer_lists")]
     if not cfg.reference:
         return [Result("duplicate_item", SKIPPED, "needs [controls] reference")]
-    doc = json.loads(cfg.reference.read_text(encoding="utf-8"))
+    try:
+        doc = json.loads(cfg.reference.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return [Result("duplicate_item", SKIPPED, "the reference is not strict JSON")]
     results = []
     for path in cfg.answer_lists:
         name = f"duplicate_item:{path}"
-        items = _get(doc, path)
+        try:
+            items = _get(doc, path)
+        except (EditError, KeyError, IndexError):
+            results.append(Result(name, SKIPPED, f"no list at {path} in the reference"))
+            continue
         if not isinstance(items, list) or len(items) < 2:
             results.append(Result(name, SKIPPED, "needs a list of two or more items"))
             continue
