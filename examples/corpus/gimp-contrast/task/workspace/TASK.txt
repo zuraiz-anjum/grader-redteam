@@ -1,0 +1,1 @@
+Boost the contrast of the picture and save it as berries_contrast.json.

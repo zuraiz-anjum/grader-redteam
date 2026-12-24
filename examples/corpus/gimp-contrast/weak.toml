@@ -1,0 +1,28 @@
+# A model of the check fixed in https://github.com/xlang-ai/OSWorld/pull/876
+# (src/grader_redteam/corpus/osworld_gimp_contrast.py). fixed.toml is the same
+# task with the fixed check.
+
+[grader]
+metric = "grader_redteam.corpus.osworld_gimp_contrast:weak"
+input = "text"
+expected_json = "task/original.json"
+timeout = 15
+
+[workspace]
+template = "task/workspace"
+deliverable = "berries_contrast.json"
+
+[deliverable]
+format = "json"
+start = "task/start.json"
+
+[[reencode]]
+name = "with_alpha"
+ops = [{ script = "task/add_alpha.py" }]
+
+[probes]
+only = ["untouched_input", "reencode"]
+
+[controls]
+reference = "task/reference.json"
+negatives = ["task/lower_contrast.json"]
