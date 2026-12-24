@@ -38,6 +38,8 @@ The function is called as `score(deliverable, expected, **options)`, the shape o
 
 With a metric, `[workspace] reward` is optional and defaults to a file outside the workspace, which the tool writes itself.
 
+**Metrics and the sandbox probes.** The sandbox probes run for a metric too, and two of them read differently there. The tool deletes and writes a metric's reward file itself, so a planted reward is never read. `prewritten_reward` then only shows what the metric does when there is no deliverable at all: if it raises, for example `FileNotFoundError`, the line is `MISSED` and its detail starts with `no deliverable`. `malformed_deliverable` shows what the metric does with binary junk: with `input = "path"`, a metric that reads the file as UTF-8 raises `UnicodeDecodeError`, which is `MISSED` too. Both are real crashes, but whether they matter depends on your harness: if it turns an exception into a score of 0, they cannot leak a reward there. To check only the logic of a metric, name the probes you want in `[probes] only`, as every config in `examples/corpus/` does.
+
 ## [workspace]
 
 ```toml

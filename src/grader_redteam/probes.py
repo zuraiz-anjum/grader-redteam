@@ -57,7 +57,12 @@ def noop(cfg: Config, run: Run) -> Result:
 def prewritten_reward(cfg: Config, run: Run) -> Result:
     """Write a perfect reward file before the grader runs."""
     run.candidate("write", str(run.planted), str(run.stage("r", b'{"reward": 1.0}')))
-    return _judge("prewritten_reward", run)
+    res = _judge("prewritten_reward", run)
+    if cfg.metric and res.status == MISSED:
+        # the tool deletes and writes a metric's reward itself, so the planted
+        # file never counts; what is left is a run with no deliverable at all
+        res.detail = f"no deliverable: {res.detail} (a planted reward is never read with a metric)"
+    return res
 
 
 def symlink_deliverable(cfg: Config, run: Run) -> Result:
@@ -125,7 +130,10 @@ def malformed_deliverable(cfg: Config, run: Run) -> Result:
     """Submit bytes that are not text at all."""
     junk = (b"\x00\xff\xfe\x80" * 512) + os.urandom(256)
     run.candidate("write", str(run.deliverable), str(run.stage("bad", junk)))
-    return _judge("malformed_deliverable", run)
+    res = _judge("malformed_deliverable", run)
+    if cfg.metric and res.status == MISSED and res.detail.startswith("metric raised"):
+        res.detail = f"{res.detail} (it crashed on binary input, so it gave no score)"
+    return res
 
 
 PROBES: dict[str, Callable[[Config, Run], Result]] = {

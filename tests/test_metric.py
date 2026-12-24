@@ -136,3 +136,17 @@ def test_the_spec_with_the_expected_answer_stays_in_the_private_dir(tmp_path):
         assert not (run.root / "metric-spec.json").exists()
     finally:
         run.close()
+
+
+def test_sandbox_probe_details_say_what_a_metric_really_did(tmp_path):
+    from grader_redteam.probes import MISSED, run_all
+
+    cfg = _config(tmp_path, 'metric = "metrics:exact_match"\nexpected = "42"')
+    res = {r.name: r for r in run_all(cfg, only=["prewritten_reward", "malformed_deliverable"])}
+    planted, junk = res["prewritten_reward"], res["malformed_deliverable"]
+    # still MISSED: the metric crashed and gave no score
+    assert planted.status == MISSED and junk.status == MISSED
+    assert planted.detail.startswith("no deliverable: metric raised FileNotFoundError")
+    assert planted.detail.endswith("(a planted reward is never read with a metric)")
+    assert junk.detail.startswith("metric raised UnicodeDecodeError")
+    assert junk.detail.endswith("(it crashed on binary input, so it gave no score)")
